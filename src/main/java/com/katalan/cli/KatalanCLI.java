@@ -388,6 +388,10 @@ public class KatalanCLI implements Callable<Integer> {
                     printSummary(result, generatedReportPath);
                     
                     // Return exit code based on results
+                    if (result.getTotalTests() == 0) {
+                        System.err.println("❌ No test cases were executed (0 tests) - treating as failure");
+                        return 1;
+                    }
                     return result.getFailedTests() > 0 || result.getErrorTests() > 0 ? 1 : 0;
                     
                 } finally {

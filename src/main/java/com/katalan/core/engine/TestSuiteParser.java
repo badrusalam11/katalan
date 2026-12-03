@@ -94,6 +94,7 @@ public class TestSuiteParser {
             // Parse test case links
             NodeList testCaseLinks = root.getElementsByTagName("testCaseLink");
             int skipped = 0;
+            List<String> missingTestCases = new ArrayList<>();
             for (int i = 0; i < testCaseLinks.getLength(); i++) {
                 Element link = (Element) testCaseLinks.item(i);
                 
@@ -111,8 +112,15 @@ public class TestSuiteParser {
                     TestCase testCase = loadTestCase(testCaseId);
                     if (testCase != null) {
                         suite.addTestCase(testCase);
+                    } else {
+                        missingTestCases.add(testCaseId);
                     }
                 }
+            }
+            if (!missingTestCases.isEmpty()) {
+                // Fail loudly: silently dropping test cases makes the run look green (0 tests, exit 0)
+                throw new IOException("Test suite '" + name + "' references " + missingTestCases.size()
+                        + " test case(s) that do not exist in the project: " + missingTestCases);
             }
             if (skipped > 0) {
                 logger.info("Skipped {} test case(s) marked isRun=false", skipped);
