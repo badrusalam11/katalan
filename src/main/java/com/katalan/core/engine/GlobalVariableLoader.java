@@ -165,6 +165,55 @@ public class GlobalVariableLoader {
     }
     
     /**
+     * Convert a raw CLI override ({@code -g_name=value}) to the type the script expects.
+     * <p>
+     * CLI values are always strings, so the only reliable type hint is the value the profile
+     * declared for the same variable (like Katalon, where a profile variable keeps its declared type):
+     * <ul>
+     *   <li>declared Integer/Long/Short/Byte -> parsed as that integer type (e.g. statusLogin=0)</li>
+     *   <li>declared Double/Float/BigDecimal -> parsed as a decimal</li>
+     *   <li>declared Boolean -> parsed as Boolean for "true"/"false"</li>
+     *   <li>declared String / List / Map / not declared at all -> stays a String</li>
+     * </ul>
+     * Never guess from the text: an ID such as "9997751" looks numeric but is a String, and passing an
+     * Integer to {@code WebUI.setText(...)} fails with "No signature of method ... setText()".
+     * If the raw text does not fit the declared type it is kept as the original String.
+     *
+     * @param raw      raw override text
+     * @param declared current (profile) value of the variable, or null if not declared
+     */
+    public static Object coerceOverride(String raw, Object declared) {
+        if (raw == null || declared == null) {
+            return raw;
+        }
+        String text = raw.trim();
+        try {
+            if (declared instanceof Boolean) {
+                if ("true".equalsIgnoreCase(text)) return Boolean.TRUE;
+                if ("false".equalsIgnoreCase(text)) return Boolean.FALSE;
+            } else if (declared instanceof Integer) {
+                return Integer.valueOf(text);
+            } else if (declared instanceof Long) {
+                return Long.valueOf(text);
+            } else if (declared instanceof Short) {
+                return Short.valueOf(text);
+            } else if (declared instanceof Byte) {
+                return Byte.valueOf(text);
+            } else if (declared instanceof java.math.BigDecimal) {
+                return new java.math.BigDecimal(text);
+            } else if (declared instanceof Double) {
+                return Double.valueOf(text);
+            } else if (declared instanceof Float) {
+                return Float.valueOf(text);
+            }
+        } catch (NumberFormatException e) {
+            logger.debug("Override '{}' does not fit declared type {}, keeping String",
+                    raw, declared.getClass().getSimpleName());
+        }
+        return raw;
+    }
+
+    /**
      * Get text content of a child element
      */
     private static String getElementText(Element parent, String tagName) {

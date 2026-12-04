@@ -584,14 +584,18 @@ public class KatalanCLI implements Callable<Integer> {
                 Object rawValue = entry.getValue();
 
                 try {
-                    // CLI overrides always arrive as raw strings. Auto-detect the type
-                    // (number/boolean/string) the same way profile .glbl values are parsed,
-                    // so e.g. "-g_statusLogin=0" overwrites the profile's numeric 0 with an
-                    // Integer 0 instead of a String "0" (which would break scripts comparing
-                    // GlobalVariable.statusLogin == 0).
-                    Object value = rawValue instanceof String
-                            ? com.katalan.core.engine.GlobalVariableLoader.parseValue((String) rawValue)
-                            : rawValue;
+                    // CLI overrides always arrive as raw strings. Follow the type the profile
+                    // declared for that variable (e.g. "-g_statusLogin=0" stays Integer 0 when the
+                    // profile has a numeric 0, so GlobalVariable.statusLogin == 0 still works).
+                    // Variables the profile does not declare stay Strings: guessing from the text
+                    // turned user IDs like "9997751" into Integers and broke WebUI.setText().
+                    Object value = rawValue;
+                    if (rawValue instanceof String) {
+                        Object declared = com.katalan.core.compat.GlobalVariable.exists(variableName)
+                                ? com.katalan.core.compat.GlobalVariable.get(variableName)
+                                : null;
+                        value = com.katalan.core.engine.GlobalVariableLoader.coerceOverride((String) rawValue, declared);
+                    }
 
                     // Use GlobalVariable.set() which stores in dynamic map AND tries to set static field
                     com.katalan.core.compat.GlobalVariable.set(variableName, value);
