@@ -235,7 +235,10 @@ public class KatalanBDDExecutor {
         GroovyShell testShell = new GroovyShell(classLoader, binding, config);
         
         try {
-            Script script = testShell.parse(processedScript);
+            // Name the script after the test case (not Groovy's default "Script1.groovy") so
+            // stack frames / "Source file(s) involved" point to the real test case.
+            String scriptName = testCase.getTestCaseName() + ".groovy";
+            Script script = testShell.parse(processedScript, scriptName);
             script.run();
             logger.info("Test case completed: {}", testCase.getTestCaseName());
         } catch (Exception e) {
@@ -1660,19 +1663,28 @@ public class KatalanBDDExecutor {
             
             // Look for keyword file in Keywords folder
             Path keywordsDir = projectPath.resolve("Keywords");
-            Path keywordFile = keywordsDir.resolve(className + ".groovy");
+            // Package-qualified names (e.g. "screenshot.Screenshoot") map to
+            // sub-directories (Keywords/screenshot/Screenshoot.groovy).
+            String relativeName = className.replace('.', java.io.File.separatorChar) + ".groovy";
+            Path keywordFile = keywordsDir.resolve(relativeName);
             
             if (!Files.exists(keywordFile)) {
-                // Try with different case/paths
-                try {
-                    Optional<Path> found = Files.walk(keywordsDir)
-                        .filter(p -> p.toString().endsWith(className + ".groovy"))
-                        .findFirst();
-                    if (found.isPresent()) {
-                        keywordFile = found.get();
+                // Fallback: legacy flat name, then case-insensitive suffix match
+                Path flat = keywordsDir.resolve(className + ".groovy");
+                if (Files.exists(flat)) {
+                    keywordFile = flat;
+                } else if (Files.isDirectory(keywordsDir)) {
+                    final String suffix = java.io.File.separator + relativeName;
+                    try (java.util.stream.Stream<Path> walk = Files.walk(keywordsDir)) {
+                        Optional<Path> found = walk
+                            .filter(p -> p.toString().toLowerCase().endsWith(suffix.toLowerCase()))
+                            .findFirst();
+                        if (found.isPresent()) {
+                            keywordFile = found.get();
+                        }
+                    } catch (IOException e) {
+                        logger.warn("Error searching for keyword file: {}", className, e);
                     }
-                } catch (IOException e) {
-                    logger.warn("Error searching for keyword file: {}", className, e);
                 }
             }
             
@@ -1800,7 +1812,7 @@ public class KatalanBDDExecutor {
                 
                 GroovyShell shell = new GroovyShell(classLoader, binding, config);
                 
-                Class<?> clazz = shell.getClassLoader().parseClass(script);
+                Class<?> clazz = shell.getClassLoader().parseClass(script, keywordFile.getFileName().toString());
                 return clazz.getDeclaredConstructor().newInstance();
             } catch (Exception e) {
                 logger.error("Failed to create keyword instance: {} - {}", className, e.getMessage(), e);
