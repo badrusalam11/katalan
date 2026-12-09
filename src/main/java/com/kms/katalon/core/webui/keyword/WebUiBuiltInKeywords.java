@@ -852,6 +852,10 @@ public class WebUiBuiltInKeywords {
         return WebUI.takeFullPageScreenshot();
     }
     
+    public static String takeFullPageScreenshot(FailureHandling flowControl) {
+        return runObj(() -> takeFullPageScreenshot(), flowControl, null);
+    }
+    
     public static String takeFullPageScreenshot(String fileName) {
         return WebUI.takeFullPageScreenshot(fileName);
     }

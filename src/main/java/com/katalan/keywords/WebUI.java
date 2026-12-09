@@ -1538,7 +1538,11 @@ public class WebUI {
      * Internal screenshot method with logging
      */
     private static String takeScreenshotInternal(String filename, String methodName) {
-        logger.info("Taking screenshot: {}", filename);
+        return takeScreenshotInternal(filename, methodName, false);
+    }
+
+    private static String takeScreenshotInternal(String filename, String methodName, boolean fullPage) {
+        logger.info("Taking {}screenshot: {}", fullPage ? "full page " : "", filename);
         if (ExecutionContext.getCurrent().getWebDriver() == null) {
             // No browser was ever opened (e.g. test failed during setup). Katalon's own
             // failure-screenshot listener idiom relies on this being a soft no-op rather
@@ -1547,14 +1551,18 @@ public class WebUI {
             return null;
         }
         try {
-            TakesScreenshot ts = (TakesScreenshot) getDriver();
-            File source = ts.getScreenshotAs(OutputType.FILE);
             Path destination = Path.of(getScreenshotPath(), filename + ".png");
             Files.createDirectories(destination.getParent());
 
-            // Copy before returning: callers read the returned path right away (Katalon writes it
+            // Write before returning: callers read the returned path right away (Katalon writes it
             // synchronously too), e.g. reporting listeners ImageIO.read() it in AfterTestCase.
-            Files.copy(source.toPath(), destination, StandardCopyOption.REPLACE_EXISTING);
+            if (fullPage) {
+                Files.write(destination, FullPageScreenshot.capture(getDriver()));
+            } else {
+                TakesScreenshot ts = (TakesScreenshot) getDriver();
+                File source = ts.getScreenshotAs(OutputType.FILE);
+                Files.copy(source.toPath(), destination, StandardCopyOption.REPLACE_EXISTING);
+            }
             
             // Log to XmlKeywordLogger with attachment property (Katalon format)
             com.katalan.core.logging.XmlKeywordLogger kwLogger = 
@@ -2278,22 +2286,20 @@ public class WebUI {
      * Take full page screenshot (scrolling through entire page)
      */
     public static String takeFullPageScreenshot() {
-        return takeFullPageScreenshot(null);
+        // Katalon names it by timestamp, exactly like takeScreenshot()
+        return takeFullPageScreenshot(String.valueOf(System.currentTimeMillis()));
     }
     
     /**
      * Take full page screenshot with filename
      */
     public static String takeFullPageScreenshot(String filename) {
-        logger.info("Taking full page screenshot");
-        
-        if (filename == null || filename.isEmpty()) {
-            filename = "fullpage_" + System.currentTimeMillis();
-        }
-        
-        // For now, use regular screenshot - full page screenshot requires more complex implementation
-        // TODO: Implement actual full-page screenshot by stitching multiple screenshots
-        return takeScreenshot(filename);
+        String name = (filename == null || filename.isEmpty())
+                ? String.valueOf(System.currentTimeMillis())
+                : filename;
+        return takeScreenshotInternal(name,
+                "com.kms.katalon.core.webui.keyword.builtin.TakeFullPageScreenshotKeyword.takeFullPageScreenshot",
+                true);
     }
     
     /**
