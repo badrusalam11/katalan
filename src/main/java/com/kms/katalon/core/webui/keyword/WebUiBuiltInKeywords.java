@@ -1058,6 +1058,15 @@ public class WebUiBuiltInKeywords {
         return runBool(() -> verifyElementInViewport(to, timeout), flowControl);
     }
     
+    // Katalon's documented signatures: verifyElementNotClickable(to[, flowControl]), no timeout.
+    public static boolean verifyElementNotClickable(TestObject to) {
+        return verifyElementNotClickable(to, WebUI.defaultTimeout());
+    }
+    
+    public static boolean verifyElementNotClickable(TestObject to, FailureHandling flowControl) {
+        return verifyElementNotClickable(to, WebUI.defaultTimeout(), flowControl);
+    }
+    
     public static boolean verifyElementNotClickable(TestObject to, int timeout) {
         return WebUI.verifyElementNotClickable(toKatalan(to), timeout);
     }

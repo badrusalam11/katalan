@@ -2408,8 +2408,11 @@ public class WebUI {
     public static boolean verifyElementNotClickable(TestObject testObject, int timeout, Object failureHandling) {
         logger.info("Verifying element is NOT clickable: {}", describe(testObject));
         try {
-            boolean isClickable = com.katalan.core.compat.WebUiCommonHelper.checkElementClickable(testObject, timeout);
-            if (isClickable) {
+            // Katalon: true if the element is present and NOT clickable. Wait only for presence,
+            // then check once - waiting for clickability would burn the whole timeout on the
+            // passing case. A missing element fails the step instead of counting as "not clickable".
+            WebElement element = com.katalan.core.compat.WebUiCommonHelper.findWebElement(testObject, timeout);
+            if (element.isDisplayed() && element.isEnabled()) {
                 throw new RuntimeException("Element is clickable (expected not clickable): " + describe(testObject));
             }
             return true;
